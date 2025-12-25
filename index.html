@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>For Ehriel | 2026</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Syncopate:wght@700&family=Outfit:wght@300;400;600&family=Dancing+Script:wght@600&display=swap');
+
+        body, html { 
+            margin: 0; padding: 0; overflow: hidden; background: #000; 
+            height: 100%; width: 100%; position: fixed; touch-action: none;
+        }
+
+        #canvas-container { position: absolute; inset: 0; z-index: 1; }
+
+        #overlay {
+            position: fixed; inset: 0; background: #000; z-index: 1000;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 1.5s ease;
+        }
+
+        .open-btn {
+            background: none; border: 1px solid #fff; color: #fff;
+            padding: 18px 45px; border-radius: 100px; cursor: pointer;
+            font-family: 'Syncopate'; font-size: 0.7rem; letter-spacing: 5px;
+            text-transform: uppercase;
+        }
+
+        .content {
+            position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 10; text-align: center; width: 90%; opacity: 0;
+            transition: opacity 2s ease; pointer-events: none;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            padding: 2rem 1rem; border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        h1 { font-family: 'Syncopate'; font-size: 15vw; margin: 0; color: #fff; opacity: 0.3; }
+
+        .letter-container {
+            position: fixed; bottom: -100%; left: 50%;
+            transform: translateX(-50%); z-index: 20;
+            width: 92%; max-width: 440px;
+            background: #ffffff; padding: 40px 25px; border-radius: 30px 30px 0 0;
+            box-shadow: 0 -20px 60px rgba(0,0,0,0.9);
+            transition: bottom 1.5s cubic-bezier(0.19, 1, 0.22, 1);
+            color: #1a1a1a;
+            pointer-events: auto;
+        }
+
+        .letter-container.active { bottom: 0; }
+
+        .letter-content { 
+            font-family: 'Dancing Script', cursive; 
+            font-size: 1.4rem; 
+            line-height: 1.6; 
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .reply-box {
+            display: flex; flex-direction: column; gap: 12px;
+            border-top: 1px solid #f0f0f0; padding-top: 25px;
+        }
+
+        #replyInput {
+            width: 100%; border: 1px solid #e0e0e0; padding: 15px;
+            border-radius: 15px; font-family: 'Outfit'; font-size: 0.95rem;
+            outline: none; box-sizing: border-box; background: #f9f9f9;
+        }
+
+        #sendBtn {
+            background: #000; color: #fff; border: none; padding: 15px;
+            border-radius: 15px; font-family: 'Outfit'; font-weight: 600;
+            cursor: pointer; transition: 0.3s; font-size: 0.9rem;
+        }
+
+        .sub-text {
+            display: block; margin-top: 15px; font-size: 0.6rem; 
+            text-transform: uppercase; letter-spacing: 2px; color: #ccc; 
+            cursor: pointer; font-family: 'Outfit'; text-align: center;
+        }
+
+        .countdown { display: flex; gap: 15px; justify-content: center; margin-top: 10px; color: #fff; }
+        .val { font-size: 1.1rem; font-weight: 600; display: block; }
+        .lab { font-size: 0.5rem; opacity: 0.4; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<audio id="music" loop><source src="ny.mp3" type="audio/mpeg"></audio>
+
+<div id="overlay"><button class="open-btn" onclick="ignite()">Open</button></div>
+
+<div id="canvas-container"></div>
+
+<div class="content" id="ui">
+    <div class="glass">
+        <h1>2026</h1>
+        <div class="countdown">
+            <div><span class="val" id="d">00</span><span class="lab">Days</span></div>
+            <div><span class="val" id="h">00</span><span class="lab">Hrs</span></div>
+            <div><span class="val" id="m">00</span><span class="lab">Min</span></div>
+            <div><span class="val" id="s">00</span><span class="lab">Sec</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="letter-container" id="letter">
+    <div class="letter-content">
+        Hello, Ehriel.<br><br>
+        Happy New Year. As the world moves forward into 2026, my heart stays right here. I wish you nothing but the best health, peace, and every bit of happiness you deserve.<br><br>
+        I just wanted you to know... through the passing of time and everything in between, I'm still right here. I'm still waiting for you.<br><br>
+        Always, Adrian.
+    </div>
+
+    <div class="reply-box">
+        <input type="text" id="replyInput" placeholder="Say anything you want to me...">
+        <button id="sendBtn" onclick="sendToWebhook()">Send to Adrian</button>
+    </div>
+
+    <span class="sub-text" onclick="toggleLetter()">Tap to see the stars</span>
+</div>
+
+<script>
+    let scene, camera, renderer, swarm;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    
+    // Webhook integrated
+    const WEBHOOK_URL = "https://discord.com/api/webhooks/1452007325442506894/8atUqbZlFkWJcETi1yK77W3S-r_2cDtWzkYdil8cunrLfzJ0EayKM8-5YBgNmCGo59r6";
+
+    async function sendToWebhook() {
+        const message = document.getElementById('replyInput').value;
+        const btn = document.getElementById('sendBtn');
+        if (!message) return;
+
+        btn.innerText = "Sending...";
+        btn.disabled = true;
+
+        try {
+            await fetch(WEBHOOK_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    content: `**A message from Ehriel for Adrian:**\n> ${message}` 
+                })
+            });
+            btn.innerText = "Sent to him";
+            document.getElementById('replyInput').value = "";
+        } catch (err) {
+            btn.innerText = "Retry";
+            btn.disabled = false;
+        }
+    }
+
+    function ignite() {
+        document.getElementById('music').play();
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission();
+        }
+        document.getElementById('overlay').style.opacity = '0';
+        document.getElementById('ui').style.opacity = '1';
+        setTimeout(() => { document.getElementById('letter').classList.add('active'); }, 3500);
+        setTimeout(() => document.getElementById('overlay').remove(), 1500);
+        initScene();
+    }
+
+    function toggleLetter() { document.getElementById('letter').classList.toggle('active'); }
+
+    function initScene() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const geo = new THREE.BufferGeometry();
+        const count = isMobile ? 3000 : 8000;
+        const pos = new Float32Array(count * 3);
+        for(let i=0; i<count*3; i++) pos[i] = (Math.random() - 0.5) * 10;
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+        const mat = new THREE.PointsMaterial({ size: 0.015, color: 0xffffff, transparent: true, opacity: 0.3 });
+        swarm = new THREE.Points(geo, mat);
+        scene.add(swarm);
+        camera.position.z = 5;
+        render();
+    }
+
+    function render() {
+        requestAnimationFrame(render);
+        swarm.rotation.y += 0.0006;
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('deviceorientation', (e) => {
+        const x = e.gamma / 6;
+        const y = (e.beta - 45) / 6;
+        const glass = document.querySelector('.glass');
+        if(glass) glass.style.transform = `rotateY(${x}deg) rotateX(${-y}deg)`;
+    });
+
+    const target = new Date("Jan 1, 2026 00:00:00").getTime();
+    setInterval(() => {
+        const now = new Date().getTime();
+        const diff = target - now;
+        document.getElementById('d').innerText = Math.floor(diff / 86400000);
+        document.getElementById('h').innerText = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+        document.getElementById('m').innerText = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+        document.getElementById('s').innerText = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+    }, 1000);
+</script>
+</body>
+</html>
